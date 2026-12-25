@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Mview/etc/mview.xsd">
+    <!-- With "Update by Schedule" a new price or category of a product means new links for that product -->
+    <view id="genaker_search_product_links" class="Genaker\PgSearch\Model\Indexer\ProductLinks" group="indexer">
+        <subscriptions>
+            <table name="catalog_product_entity_decimal" entity_column="entity_id"/>
+            <table name="catalog_category_product" entity_column="product_id"/>
+        </subscriptions>
+    </view>
+</config>

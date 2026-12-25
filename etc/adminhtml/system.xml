@@ -1,0 +1,107 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="catalog">
+            <group id="search">
+                <field id="postgres_best_sellers" translate="label comment" type="select" sortOrder="190" showInDefault="1">
+                    <label>Best Sellers Higher in Relevance</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>In search results sorted by Relevance, products with more orders in the last 90 days are placed higher among those that match the words about equally well. Other sort orders and category pages do not change. Sales are collected every hour by cron, so the first change shows within an hour.</comment>
+                    <depends><field id="engine">postgres</field></depends>
+                </field>
+                <field id="vector_enabled" translate="label comment" type="select" sortOrder="200" showInDefault="1">
+                    <label>Search by Meaning (Vectors)</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Adds products with a similar meaning to the results of the search by words. Texts of products and what customers type are sent to the AI service, which is set up under Product Vectors (AI). Reindex Catalog Search after switching on.</comment>
+                    <depends><field id="engine">postgres</field></depends>
+                </field>
+            </group>
+            <group id="genaker_vectors" translate="label comment" type="text" sortOrder="510" showInDefault="1">
+                <label>Product Vectors (AI)</label>
+                <comment>A vector is the meaning of a product in numbers, made by an AI service and kept in PostgreSQL. It works with any search engine: Catalog Search can stay on OpenSearch.</comment>
+                <field id="vector_products" translate="label comment" type="select" sortOrder="10" showInDefault="1">
+                    <label>Make Vectors of Products</label>
+                    <config_path>catalog/search/vector_products</config_path>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Keeps a vector of every product up to date for other modules: recommendations, a chat, RAG. The options below and the search by meaning make vectors also without this. Reindex Catalog Search after switching on.</comment>
+                </field>
+                <field id="links_enabled" translate="label comment" type="select" sortOrder="20" showInDefault="1">
+                    <label>Generate Related, Up-Sell and Cross-Sell Products</label>
+                    <config_path>catalog/search/links_enabled</config_path>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Chooses products with a similar meaning by their vectors. Links that people made stay as they are. Reindex Catalog Search after switching on.</comment>
+                </field>
+                <field id="links_related" translate="label" type="text" sortOrder="30" showInDefault="1">
+                    <label>Related Products per Product</label>
+                    <config_path>catalog/search/links_related</config_path>
+                    <validate>validate-digits</validate>
+                    <depends><field id="links_enabled">1</field></depends>
+                </field>
+                <field id="links_upsell" translate="label" type="text" sortOrder="40" showInDefault="1">
+                    <label>Up-Sell Products per Product</label>
+                    <config_path>catalog/search/links_upsell</config_path>
+                    <validate>validate-digits</validate>
+                    <depends><field id="links_enabled">1</field></depends>
+                </field>
+                <field id="links_crosssell" translate="label" type="text" sortOrder="50" showInDefault="1">
+                    <label>Cross-Sell Products per Product</label>
+                    <config_path>catalog/search/links_crosssell</config_path>
+                    <validate>validate-digits</validate>
+                    <depends><field id="links_enabled">1</field></depends>
+                </field>
+                <field id="vector_provider" translate="label" type="select" sortOrder="60" showInDefault="1">
+                    <label>AI Service</label>
+                    <config_path>catalog/search/vector_provider</config_path>
+                    <source_model>Genaker\PgSearch\Model\Vector\ProviderPool</source_model>
+                </field>
+                <field id="vector_api_key" translate="label" type="obscure" sortOrder="70" showInDefault="1">
+                    <label>AI Service Key</label>
+                    <config_path>catalog/search/vector_api_key</config_path>
+                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                </field>
+                <field id="vector_model" translate="label comment" type="text" sortOrder="80" showInDefault="1">
+                    <label>Model</label>
+                    <config_path>catalog/search/vector_model</config_path>
+                    <comment>Empty means the usual model of the service. Another model needs new vectors for all products.</comment>
+                </field>
+                <field id="vector_min_similarity" translate="label comment" type="text" sortOrder="90" showInDefault="1">
+                    <label>Least Similarity</label>
+                    <config_path>catalog/search/vector_min_similarity</config_path>
+                    <comment>From 0 to 1. A greater number means fewer and closer products. Empty means the usual one for the AI service.</comment>
+                    <validate>validate-number</validate>
+                </field>
+                <field id="vector_per_run" translate="label comment" type="text" sortOrder="100" showInDefault="1">
+                    <label>Products per Cron Run</label>
+                    <config_path>catalog/search/vector_per_run</config_path>
+                    <comment>How many products without a vector are sent every 5 minutes. 0 leaves it to the command genaker:search:vectorize.</comment>
+                    <validate>validate-digits</validate>
+                </field>
+                <field id="vector_text_length" translate="label comment" type="text" sortOrder="110" showInDefault="1">
+                    <label>Characters per Product</label>
+                    <config_path>catalog/search/vector_text_length</config_path>
+                    <comment>How much of the name and description goes into the vector; the rest is cut. 0 sends everything. After a change reindex Catalog Search; products with another text need new vectors.</comment>
+                    <validate>validate-digits</validate>
+                </field>
+                <field id="vector_batch" translate="label comment" type="text" sortOrder="120" showInDefault="1">
+                    <label>Products per Request</label>
+                    <config_path>catalog/search/vector_batch</config_path>
+                    <comment>From 1 to 100. How many products are sent to the AI service at once.</comment>
+                    <validate>validate-digits</validate>
+                </field>
+                <field id="vector_dimensions" translate="label comment" type="text" sortOrder="130" showInDefault="1">
+                    <label>Numbers per Vector</label>
+                    <config_path>catalog/search/vector_dimensions</config_path>
+                    <comment>Fewer numbers take less space but find worse. A change needs new vectors for all products.</comment>
+                    <validate>validate-digits</validate>
+                </field>
+                <field id="vector_index" translate="label comment" type="select" sortOrder="140" showInDefault="1">
+                    <label>Index of Vectors</label>
+                    <config_path>catalog/search/vector_index</config_path>
+                    <source_model>Genaker\PgSearch\Model\Vector\IndexType</source_model>
+                    <comment>Can be changed at any time, no new vectors are needed. The next cron run or genaker:search:vectorize makes the new index.</comment>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

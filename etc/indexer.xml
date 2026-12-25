@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Indexer/etc/indexer.xsd">
+    <indexer id="genaker_search_product_links" view_id="genaker_search_product_links" class="Genaker\PgSearch\Model\Indexer\ProductLinks">
+        <title translate="true">Related, Up-Sell and Cross-Sell Products by Meaning</title>
+        <description translate="true">Generate product links from vectors, when this is switched on in Catalog Search</description>
+    </indexer>
+</config>

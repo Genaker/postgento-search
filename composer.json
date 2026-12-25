@@ -1,0 +1,28 @@
+{
+    "name": "genaker/postgento-search",
+    "description": "Catalog search and vectors in PostgreSQL for PostGento",
+    "type": "magento2-module",
+    "license": "Apache-2.0",
+    "require": {
+        "php": ">=8.2",
+        "ext-intl": "*",
+        "ext-pdo_pgsql": "*",
+        "magento/framework": "*",
+        "magento/module-advanced-search": "*",
+        "magento/module-catalog": "*",
+        "magento/module-catalog-inventory": "*",
+        "magento/module-catalog-search": "*",
+        "magento/module-configurable-product": "*",
+        "magento/module-elasticsearch": "*",
+        "magento/module-open-search": "*",
+        "magento/module-sales": "*"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "Genaker\\PgSearch\\": ""
+        }
+    }
+}

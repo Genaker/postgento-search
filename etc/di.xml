@@ -1,0 +1,268 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!--
+        Magento keeps building the product documents and the search requests the way it does for OpenSearch.
+        The only new part is the client: it stores the documents in Postgres tables and answers the requests with SQL.
+    -->
+    <virtualType name="Genaker\PgSearch\Model\ClientFactory" type="Magento\AdvancedSearch\Model\Client\ClientFactory">
+        <arguments>
+            <argument name="clientClass" xsi:type="string">Genaker\PgSearch\Model\Client</argument>
+            <argument name="openSearch" xsi:type="string">Genaker\PgSearch\Model\Client</argument>
+        </arguments>
+    </virtualType>
+    <type name="Genaker\PgSearch\Model\Client">
+        <arguments>
+            <argument name="fieldsMappingPreprocessors" xsi:type="array">
+                <item name="copy_searchable_fields_to_search_field" xsi:type="object">Magento\Elasticsearch\Model\Adapter\FieldMapper\CopySearchableFieldsToSearchField</item>
+                <item name="add_default_search_field" xsi:type="object">Magento\Elasticsearch\Model\Adapter\FieldMapper\AddDefaultSearchField</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\AdvancedSearch\Model\Client\ClientResolver">
+        <arguments>
+            <argument name="clientFactories" xsi:type="array">
+                <item name="postgres" xsi:type="string">\Genaker\PgSearch\Model\ClientFactory</item>
+            </argument>
+            <argument name="clientOptions" xsi:type="array">
+                <item name="postgres" xsi:type="string">\Magento\Elasticsearch\Model\Config</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Elasticsearch\Elasticsearch5\Model\Client\ClientFactoryProxy">
+        <arguments>
+            <argument name="clientFactories" xsi:type="array">
+                <item name="postgres" xsi:type="object">Genaker\PgSearch\Model\ClientFactory</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Elasticsearch\Model\Config">
+        <arguments>
+            <argument name="engineList" xsi:type="array">
+                <item name="postgres" xsi:type="string">postgres</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Search\Model\Adminhtml\System\Config\Source\Engine">
+        <arguments>
+            <argument name="engines" xsi:type="array">
+                <item sortOrder="5" name="postgres" xsi:type="string">PostgreSQL</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Search\Model\EngineResolver">
+        <arguments>
+            <argument name="engines" xsi:type="array">
+                <item name="postgres" xsi:type="string">postgres</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Search\Model\AdapterFactory">
+        <arguments>
+            <argument name="adapters" xsi:type="array">
+                <item name="postgres" xsi:type="string">\Magento\OpenSearch\SearchAdapter\Adapter</item>
+            </argument>
+        </arguments>
+    </type>
+    <!-- No request goes past this size, so the adapter never asks for a point in time -->
+    <type name="Magento\Search\Model\Search\PageSizeProvider">
+        <arguments>
+            <argument name="pageSizeBySearchEngine" xsi:type="array">
+                <item name="postgres" xsi:type="number">2147483647</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\CatalogSearch\Model\ResourceModel\EngineProvider">
+        <arguments>
+            <argument name="engines" xsi:type="array">
+                <item name="postgres" xsi:type="string">Magento\Elasticsearch\Model\ResourceModel\Engine</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\CatalogSearch\Model\Indexer\IndexerHandlerFactory">
+        <arguments>
+            <argument name="handlers" xsi:type="array">
+                <item name="postgres" xsi:type="string">Magento\Elasticsearch\Model\Indexer\IndexerHandler</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\CatalogSearch\Model\Indexer\IndexStructureFactory">
+        <arguments>
+            <argument name="structures" xsi:type="array">
+                <item name="postgres" xsi:type="string">Magento\Elasticsearch\Model\Indexer\IndexStructure</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Elasticsearch\Elasticsearch5\Model\Adapter\BatchDataMapper\CategoryFieldsProviderProxy">
+        <arguments>
+            <argument name="categoryFieldsProviders" xsi:type="array">
+                <item name="postgres" xsi:type="object">Magento\Elasticsearch\Elasticsearch5\Model\Adapter\BatchDataMapper\CategoryFieldsProvider</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Elasticsearch\Elasticsearch5\Model\Adapter\FieldMapper\ProductFieldMapperProxy">
+        <arguments>
+            <argument name="productFieldMappers" xsi:type="array">
+                <item name="postgres" xsi:type="object">Magento\OpenSearch\Model\Adapter\FieldMapper\ProductFieldMapper</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Framework\Search\Dynamic\IntervalFactory">
+        <arguments>
+            <argument name="intervals" xsi:type="array">
+                <item name="postgres" xsi:type="string">Magento\Elasticsearch\Elasticsearch5\SearchAdapter\Aggregation\Interval</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Framework\Search\Dynamic\DataProviderFactory">
+        <arguments>
+            <argument name="dataProviders" xsi:type="array">
+                <item name="postgres" xsi:type="string">Magento\Elasticsearch\SearchAdapter\Dynamic\DataProvider</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\AdvancedSearch\Model\SuggestedQueries">
+        <arguments>
+            <argument name="data" xsi:type="array">
+                <item name="postgres" xsi:type="string">Magento\AdvancedSearch\Model\DataProvider\Suggestions</item>
+            </argument>
+        </arguments>
+    </type>
+    <virtualType name="elasticsearchLayerCategoryItemCollectionProvider">
+        <arguments>
+            <argument name="factories" xsi:type="array">
+                <item name="postgres" xsi:type="object">elasticsearchCategoryCollectionFactory</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="elasticsearchLayerSearchItemCollectionProvider">
+        <arguments>
+            <argument name="factories" xsi:type="array">
+                <item name="postgres" xsi:type="object">elasticsearchFulltextSearchCollectionFactory</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <type name="Magento\CatalogSearch\Model\Search\ItemCollectionProvider">
+        <arguments>
+            <argument name="factories" xsi:type="array">
+                <item name="postgres" xsi:type="object">elasticsearchAdvancedCollectionFactory</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\CatalogSearch\Model\Advanced\ProductCollectionPrepareStrategyProvider">
+        <arguments>
+            <argument name="strategies" xsi:type="array">
+                <item name="postgres" xsi:type="object">Magento\Elasticsearch\Model\Advanced\ProductCollectionPrepareStrategy</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Search\Model\SearchEngine\Validator">
+        <arguments>
+            <argument name="engineValidators" xsi:type="array">
+                <item name="postgres" xsi:type="object">Magento\OpenSearch\Setup\Validator</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- bin/magento setup:install with search-engine=postgres: nothing but the engine has to be saved -->
+    <type name="Magento\Search\Setup\CompositeInstallConfig">
+        <arguments>
+            <argument name="installConfigList" xsi:type="array">
+                <item name="postgres" xsi:type="object">Magento\Search\Setup\InstallConfig</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- Searches read from a replica when there is one; indexing always writes to the search database itself -->
+    <virtualType name="Genaker\PgSearch\Model\ReadDb" type="Genaker\PgSearch\Model\Db">
+        <arguments>
+            <argument name="reading" xsi:type="boolean">true</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Genaker\PgSearch\Model\Index\ReadStore" type="Genaker\PgSearch\Model\Index\Store">
+        <arguments>
+            <argument name="db" xsi:type="object">Genaker\PgSearch\Model\ReadDb</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Genaker\PgSearch\Model\Vector\ReadVectorTable" type="Genaker\PgSearch\Model\Vector\VectorTable">
+        <arguments>
+            <argument name="db" xsi:type="object">Genaker\PgSearch\Model\ReadDb</argument>
+        </arguments>
+    </virtualType>
+    <type name="Genaker\PgSearch\Model\Vector\Nearest">
+        <arguments>
+            <argument name="table" xsi:type="object">Genaker\PgSearch\Model\Vector\ReadVectorTable</argument>
+        </arguments>
+    </type>
+    <type name="Genaker\PgSearch\Model\Links\Candidates">
+        <arguments>
+            <argument name="db" xsi:type="object">Genaker\PgSearch\Model\ReadDb</argument>
+            <argument name="store" xsi:type="object">Genaker\PgSearch\Model\Index\ReadStore</argument>
+            <argument name="vectors" xsi:type="object">Genaker\PgSearch\Model\Vector\ReadVectorTable</argument>
+        </arguments>
+    </type>
+    <type name="Genaker\PgSearch\Model\Vector\SimilarProducts">
+        <arguments>
+            <argument name="store" xsi:type="object">Genaker\PgSearch\Model\Index\ReadStore</argument>
+            <argument name="table" xsi:type="object">Genaker\PgSearch\Model\Vector\ReadVectorTable</argument>
+        </arguments>
+    </type>
+    <preference for="Genaker\PgSearch\Api\SimilarProductsInterface" type="Genaker\PgSearch\Model\Vector\SimilarProducts"/>
+    <!-- Vectors work with another search engine too -->
+    <type name="Magento\OpenSearch\Model\SearchClient">
+        <plugin name="genaker_search_vector_copy" type="Genaker\PgSearch\Plugin\VectorCopy"/>
+    </type>
+    <type name="Magento\Elasticsearch8\Model\Client\Elasticsearch">
+        <plugin name="genaker_search_vector_copy" type="Genaker\PgSearch\Plugin\VectorCopy"/>
+    </type>
+    <!-- AI services for the search by meaning; another module can add its own -->
+    <type name="Genaker\PgSearch\Model\Vector\ProviderPool">
+        <arguments>
+            <argument name="providers" xsi:type="array">
+                <item name="gemini" xsi:type="object">Genaker\PgSearch\Model\Vector\Provider\Gemini</item>
+                <item name="openai" xsi:type="object">Genaker\PgSearch\Model\Vector\Provider\OpenAi</item>
+            </argument>
+        </arguments>
+    </type>
+    <!-- The key is never written to app/etc/config.php, which goes to the repository of the shop -->
+    <type name="Magento\Config\Model\Config\TypePool">
+        <arguments>
+            <argument name="sensitive" xsi:type="array">
+                <item name="catalog/search/vector_api_key" xsi:type="string">1</item>
+            </argument>
+            <argument name="environment" xsi:type="array">
+                <item name="catalog/search/vector_api_key" xsi:type="string">1</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Framework\Console\CommandListInterface">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="genaker_search_remove" xsi:type="object">Genaker\PgSearch\Console\Command\RemoveCommand\Proxy</item>
+                <item name="genaker_search_links" xsi:type="object">Genaker\PgSearch\Console\Command\LinksCommand\Proxy</item>
+                <item name="genaker_search_vectorize" xsi:type="object">Genaker\PgSearch\Console\Command\VectorizeCommand\Proxy</item>
+            </argument>
+        </arguments>
+    </type>
+    <virtualType name="Genaker\PgSearch\Model\Sales\ReadBestSellers" type="Genaker\PgSearch\Model\Sales\BestSellers">
+        <arguments>
+            <argument name="db" xsi:type="object">Genaker\PgSearch\Model\ReadDb</argument>
+        </arguments>
+    </virtualType>
+    <type name="Genaker\PgSearch\Model\Query\Executor">
+        <arguments>
+            <argument name="bestSellers" xsi:type="object">Genaker\PgSearch\Model\Sales\ReadBestSellers</argument>
+            <argument name="db" xsi:type="object">Genaker\PgSearch\Model\ReadDb</argument>
+            <argument name="store" xsi:type="object">Genaker\PgSearch\Model\Index\ReadStore</argument>
+        </arguments>
+    </type>
+    <!--
+        Magento asks for the stock status and the visibility of every product with statements of their own. These two take
+        the places of its plugins, by the same names, and give the same result from one statement for a batch.
+    -->
+    <type name="Magento\CatalogSearch\Model\Indexer\Fulltext\Action\DataProvider">
+        <plugin name="genaker_search_start_batch" type="Genaker\PgSearch\Plugin\StartBatch"/>
+        <plugin name="stockedProductsFilterPlugin" type="Genaker\PgSearch\Plugin\InStockProducts"/>
+        <plugin name="storeSpecificConfigurableProductFromParentId" type="Genaker\PgSearch\Plugin\ConfigurableChildren"/>
+    </type>
+</config>

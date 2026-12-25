@@ -1,0 +1,11 @@
+{
+    "genaker_search_product_link": {
+        "column": {
+            "link_id": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "GENAKER_SRCH_PRD_LNK_LNK_ID_CAT_PRD_LNK_LNK_ID": true
+        }
+    }
+}
