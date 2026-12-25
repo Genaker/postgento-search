@@ -1,6 +1,10 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- setup:install checks the search engine once more after the modules are enabled -->
+    <preference for="Magento\Setup\Model\SearchConfigOptionsList"
+                type="Genaker\PgSearch\Installer\SearchConfigOptionsList"/>
+
     <!--
         Magento keeps building the product documents and the search requests the way it does for OpenSearch.
         The only new part is the client: it stores the documents in Postgres tables and answers the requests with SQL.
