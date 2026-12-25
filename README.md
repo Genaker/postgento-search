@@ -82,7 +82,7 @@ Check both:
     bin/magento indexer:reindex catalogsearch_fulltext
 
 A new shop needs no search server at all: create the extensions in its empty database and run `bin/magento setup:install`
-with `--search-engine=postgres` and no other search options. This name is in the list of engines in PostGento; plain
+with `--search-engine=postgres` and no other search options. `Installer/` adds this name to the list of engines in PostGento; plain
 Magento and Mage-OS refuse it, so there install with OpenSearch and switch the engine afterwards.
 
 Reindex again if an extension is added later: the module looks for `pg_textsearch` when it builds an index.
