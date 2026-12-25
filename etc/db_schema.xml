@@ -6,7 +6,7 @@
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="link_id"/>
         </constraint>
-        <constraint xsi:type="foreign" referenceId="GENAKER_SRCH_PRD_LNK_LNK_ID_CAT_PRD_LNK_LNK_ID"
+        <constraint xsi:type="foreign" referenceId="GENAKER_SEARCH_PRODUCT_LINK_LINK_ID_CATALOG_PRODUCT_LINK_LINK_ID"
                     table="genaker_search_product_link" column="link_id"
                     referenceTable="catalog_product_link" referenceColumn="link_id" onDelete="CASCADE"/>
     </table>

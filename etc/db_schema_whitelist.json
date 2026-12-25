@@ -5,7 +5,7 @@
         },
         "constraint": {
             "PRIMARY": true,
-            "GENAKER_SRCH_PRD_LNK_LNK_ID_CAT_PRD_LNK_LNK_ID": true
+            "GENAKER_SEARCH_PRODUCT_LINK_LINK_ID_CATALOG_PRODUCT_LINK_LINK_ID": true
         }
     }
 }

@@ -11,12 +11,13 @@ use Magento\CatalogInventory\Api\StockStatusRepositoryInterface;
 use Magento\Eav\Model\Config as EavConfig;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\EntityManager\MetadataPool;
+use Magento\Framework\ObjectManager\ResetAfterRequestInterface;
 
 /**
  * Stock status and visibility of the products that the search indexer works on. Magento reads them with statements for
  * each product, which took more than half of a full reindex. Here they are read once for the whole batch.
  */
-class ProductFacts
+class ProductFacts implements ResetAfterRequestInterface
 {
     /** @var int[] */
     private array $batch = [];
@@ -34,6 +35,14 @@ class ProductFacts
         private readonly EavConfig $eavConfig,
         private readonly MetadataPool $metadata
     ) {
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function _resetState(): void
+    {
+        $this->startBatch([]);
     }
 
     /**
