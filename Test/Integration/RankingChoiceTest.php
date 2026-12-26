@@ -29,6 +29,15 @@ class RankingChoiceTest extends SearchEngineTest
         parent::setUp();
     }
 
+    protected function tearDown(): void
+    {
+        // A ranking that a test chose must not reach the next one
+        Bootstrap::getObjectManager()->get(MutableScopeConfigInterface::class)->clean();
+        $this->fresh();
+        parent::tearDown();
+        Bootstrap::getObjectManager()->get(MutableScopeConfigInterface::class)->clean();
+    }
+
     /**
      * As in a new request: nothing of this module is in memory
      *
