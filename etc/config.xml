@@ -9,6 +9,7 @@
                 <postgres_enable_auth>0</postgres_enable_auth>
                 <postgres_minimum_should_match/>
                 <postgres_ranking>auto</postgres_ranking>
+                <postgres_typos>1</postgres_typos>
                 <postgres_best_sellers>0</postgres_best_sellers>
                 <vector_products>0</vector_products>
                 <vector_enabled>0</vector_enabled>

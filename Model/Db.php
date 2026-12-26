@@ -73,6 +73,29 @@ class Db
         return $names;
     }
 
+    /**
+     * Whether search has a database of its own, the connection "search"
+     */
+    public function isSeparate(): bool
+    {
+        $configured = (array)$this->config->get(ConfigOptionsListConstants::CONFIG_PATH_DB_CONNECTIONS);
+        return isset($configured[self::SEARCH]);
+    }
+
+    /**
+     * Whether searches are read from replicas, the connections "search_read..."
+     */
+    public function hasReplicas(): bool
+    {
+        $configured = (array)$this->config->get(ConfigOptionsListConstants::CONFIG_PATH_DB_CONNECTIONS);
+        foreach (array_keys($configured) as $name) {
+            if (str_starts_with((string)$name, self::REPLICA_PREFIX)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private function connect(string $name): \PDO
     {
         $pdo = $this->resource->getConnectionByName($name)->getConnection();

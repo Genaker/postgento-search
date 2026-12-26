@@ -193,6 +193,11 @@
             <argument name="db" xsi:type="object">Genaker\PgSearch\Model\ReadDb</argument>
         </arguments>
     </virtualType>
+    <type name="Genaker\PgSearch\Model\Query\Typos">
+        <arguments>
+            <argument name="db" xsi:type="object">Genaker\PgSearch\Model\ReadDb</argument>
+        </arguments>
+    </type>
     <type name="Genaker\PgSearch\Model\Vector\Nearest">
         <arguments>
             <argument name="table" xsi:type="object">Genaker\PgSearch\Model\Vector\ReadVectorTable</argument>

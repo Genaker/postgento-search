@@ -30,7 +30,8 @@ class Executor
         private readonly Store $store,
         private readonly Compiler $compiler,
         private readonly Nearest $nearest,
-        private readonly BestSellers $bestSellers
+        private readonly BestSellers $bestSellers,
+        private readonly Typos $typos
     ) {
     }
 
@@ -71,12 +72,16 @@ class Executor
         $columns = new Columns($this->store->slots($index['table']), $index['mapping'], $sets);
         $query = (array)($body['query'] ?? []);
         $text = $this->compiler->searchText($query);
-        $near = $this->nearest->find($index, $text);
-        $compiled = $this->compiler->compile($query, $index['meta'], $dictionary, $columns, $near);
-        $compiled['near'] = $near;
-        // Who types an article number wants that product and not a popular one
-        $compiled['sales'] = !$this->nearest->isCode(trim($text));
         $key = hash('xxh128', $index['table'] . json_encode([$body['query'] ?? null]));
+        $compile = function (array $near) use ($query, $index, $dictionary, $columns, $text): array {
+            $compiled = $this->compiler->compile($query, $index['meta'], $dictionary, $columns, $near);
+            $compiled['near'] = $near;
+            // Who types an article number wants that product and not a popular one
+            $compiled['sales'] = !$this->nearest->isCode(trim($text));
+            return $compiled;
+        };
+        // Once a search found nothing and products with a typo took its place, they answer the rest of the page too
+        $compiled = $compile(($this->memo[$key . 'typos'] ?? []) ?: $this->nearest->find($index, $text));
         $size = (int)($request['size'] ?? $body['size'] ?? self::DEFAULT_SIZE);
         $from = (int)($request['from'] ?? $body['from'] ?? 0);
         $fields = array_values(array_diff(
@@ -114,6 +119,13 @@ class Executor
         ];
         if ($wanted['page'] || $wanted['total'] || $wanted['facets'] || $wanted['stats']) {
             $found = $this->find($index, $columns, $compiled, (array)($body['sort'] ?? []), $size, $from, $fields, $wanted);
+            if ($found['total'] === 0 && $wanted['total'] && !isset($this->memo[$key . 'typos'])) {
+                $this->memo[$key . 'typos'] = $this->typos->find($index, $text, $this->compiler->searchesAllWords($query));
+                if ($this->memo[$key . 'typos']) {
+                    $compiled = $compile($this->memo[$key . 'typos']);
+                    $found = $this->find($index, $columns, $compiled, (array)($body['sort'] ?? []), $size, $from, $fields, $wanted);
+                }
+            }
             if ($wanted['page']) {
                 $this->memo[$pageKey] = $found['hits'];
             }

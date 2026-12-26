@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Genaker\PgSearch\Test\Unit\Model\Query;
 
 use Genaker\PgSearch\Model\Db;
+use Genaker\PgSearch\Model\Index\ParadeDb;
 use Genaker\PgSearch\Model\Query\Columns;
 use Genaker\PgSearch\Model\Query\Compiler;
 use Genaker\PgSearch\Model\Text\Token;
@@ -11,6 +12,7 @@ use Genaker\PgSearch\Model\Text\Words;
 use Magento\Framework\App\DeploymentConfig;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Exception\LocalizedException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -29,7 +31,7 @@ class CompilerTest extends TestCase
 
     private function compile(array $query, array $meta = []): array
     {
-        $compiler = new Compiler($this->db(), new Token(), new Words());
+        $compiler = new Compiler($this->db(), new Token(), new Words(), new ParadeDb());
         $meta += [
             'cfg' => 'english',
             'classes' => ['name' => 'B', 'sku' => 'A'],
@@ -105,9 +107,29 @@ class CompilerTest extends TestCase
         self::assertSame(1, substr_count($sql['score'], 'ts_rank_cd'));
     }
 
+    public function testParadeDbRanksEveryWeightClassOnItsOwn(): void
+    {
+        $sql = $this->compile(
+            ['bool' => ['should' => [
+                ['match' => ['_search' => ['query' => 'yoga strap', 'boost' => 2]]],
+                ['match' => ['name' => ['query' => 'yoga strap', 'boost' => 6]]],
+            ], 'minimum_should_match' => 1]],
+            ['bm25' => 'idx', 'ranking' => 'paradedb', 'weights' => ['A' => 1.0, 'B' => 0.5]]
+        );
+        self::assertSame('yoga strap', $sql['scoreParams'][':rank']);
+        self::assertSame(
+            'SELECT id, -pdb.score(id) AS distance FROM "%s" WHERE (ta ||| :rank::text::pdb.boost(1.000000)'
+            . ' OR tb ||| :rank::text::pdb.boost(0.500000) OR tc ||| :rank::text::pdb.boost(0.200000)'
+            . ' OR td ||| :rank::text::pdb.boost(0.100000)) ORDER BY pdb.score(id) DESC LIMIT 1000',
+            $sql['rank']
+        );
+        self::assertSame('COALESCE(-b.distance, 0)', $sql['score']);
+        self::assertStringNotContainsString('to_bm25query', $sql['rank']);
+    }
+
     public function testProductsWithACloseMeaningAreFoundToo(): void
     {
-        $compiler = new Compiler($this->db(), new Token(), new Words());
+        $compiler = new Compiler($this->db(), new Token(), new Words(), new ParadeDb());
         $query = ['bool' => [
             'must' => [['term' => ['visibility' => '4']]],
             'should' => [['match' => ['_search' => ['query' => 'Warm clothes']]]],
@@ -118,6 +140,40 @@ class CompilerTest extends TestCase
         $sql = $compiler->compile($query, $meta, self::DICTIONARY, new Columns([], []), [5, 3]);
         self::assertStringContainsString("h.facets && '{2}'::int[] AND (x.fts @@", $sql['where']);
         self::assertStringContainsString(' OR x.id = ANY(', $sql['where']);
+    }
+
+    #[DataProvider('wordModes')]
+    public function testSearchForAllTheWordsIsRecognised(array $spec, bool $all): void
+    {
+        $compiler = new Compiler($this->db(), new Token(), new Words(), new ParadeDb());
+        $query = ['bool' => [
+            'must' => [['term' => ['visibility' => '4']]],
+            'should' => [['match' => ['_search' => ['query' => 'Warm clothes'] + $spec]]],
+            'minimum_should_match' => 1,
+        ]];
+        self::assertSame($all, $compiler->searchesAllWords($query));
+        self::assertSame('Warm clothes', $compiler->searchText($query));
+        $meta = ['cfg' => 'english', 'classes' => [], 'facets' => ['visibility']];
+        $sql = $compiler->compile($query, $meta, self::DICTIONARY, new Columns([], []));
+        self::assertContains($all ? 'warm & clothes' : 'warm | clothes', $sql['whereParams']);
+    }
+
+    public static function wordModes(): array
+    {
+        return [
+            'any word, as Magento asks by default' => [[], false],
+            'the setting Minimum Terms to Match of 100%' => [['minimum_should_match' => '100%'], true],
+            'the operator of OpenSearch' => [['operator' => 'AND'], true],
+            'a part of the words is any word' => [['minimum_should_match' => '75%'], false],
+        ];
+    }
+
+    public function testRequestWithoutWordsSearchesNoWords(): void
+    {
+        $compiler = new Compiler($this->db(), new Token(), new Words(), new ParadeDb());
+        $query = ['bool' => ['must' => [['term' => ['visibility' => '4']]]]];
+        self::assertSame('', $compiler->searchText($query));
+        self::assertFalse($compiler->searchesAllWords($query));
     }
 
     /**

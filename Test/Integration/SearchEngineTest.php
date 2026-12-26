@@ -18,10 +18,10 @@ use PHPUnit\Framework\TestCase;
  */
 class SearchEngineTest extends TestCase
 {
-    private const ALIAS = 'pgsearch_test_1';
-    private const FIRST = 'pgsearch_test_1_v1';
-    private const SECOND = 'pgsearch_test_1_v2';
-    private const MAPPING = [
+    protected const ALIAS = 'pgsearch_test_1';
+    protected const FIRST = 'pgsearch_test_1_v1';
+    protected const SECOND = 'pgsearch_test_1_v2';
+    protected const MAPPING = [
         'name' => ['type' => 'text', 'copy_to' => ['_search'], 'fields' => ['sort_name' => ['type' => 'keyword']]],
         'description' => ['type' => 'text', 'copy_to' => ['_search']],
         'sku' => ['type' => 'keyword', 'copy_to' => ['_search']],
@@ -32,7 +32,7 @@ class SearchEngineTest extends TestCase
         'released' => ['type' => 'date'],
         'position_category_3' => ['type' => 'integer', 'index' => false],
     ];
-    private const DOCUMENTS = [
+    protected const DOCUMENTS = [
         1 => ['name' => 'Fleece Jacket', 'description' => 'Warm and soft', 'sku' => '24-MB01', 'category_ids' => [3, 4],
             'visibility' => 4, 'brand' => 'Aim', 'price_0_1' => 50.5, 'released' => '2000-10-30T00:00:00+00:00'],
         2 => ['name' => 'Water Bottle', 'description' => 'Goes with a jacket', 'sku' => '24-UG06', 'category_ids' => [5],
@@ -43,7 +43,7 @@ class SearchEngineTest extends TestCase
             'visibility' => 1],
     ];
 
-    private Client $client;
+    protected Client $client;
 
     protected function setUp(): void
     {
@@ -58,13 +58,13 @@ class SearchEngineTest extends TestCase
         $this->dropAll();
     }
 
-    private function dropAll(): void
+    protected function dropAll(): void
     {
         $this->client->deleteIndex(self::FIRST);
         $this->client->deleteIndex(self::SECOND);
     }
 
-    private function index(string $index, array $documents): void
+    protected function index(string $index, array $documents): void
     {
         if (!$this->client->indexExists($index)) {
             $this->client->createIndex(
@@ -81,7 +81,7 @@ class SearchEngineTest extends TestCase
         $this->client->bulkQuery(['index' => $index, 'body' => $body]);
     }
 
-    private function search(array $query, array $body = []): array
+    protected function search(array $query, array $body = []): array
     {
         return $this->client->query(['index' => self::ALIAS, 'body' => ['query' => $query] + $body]);
     }
@@ -89,12 +89,12 @@ class SearchEngineTest extends TestCase
     /**
      * @return int[] Ids in the order of the answer
      */
-    private function ids(array $query, array $body = []): array
+    protected function ids(array $query, array $body = []): array
     {
         return array_map('intval', array_column($this->search($query, $body)['hits']['hits'], '_id'));
     }
 
-    private static function words(string $text): array
+    protected static function words(string $text): array
     {
         return ['bool' => ['should' => [['match' => ['_search' => ['query' => $text, 'boost' => 2]]]], 'minimum_should_match' => 1]];
     }

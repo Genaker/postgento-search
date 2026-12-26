@@ -64,15 +64,18 @@ class Store
     {
         $this->createRegistry();
         $language = $settings['settings']['analysis']['filter']['default_stemmer']['language'] ?? '';
+        // With another search engine only vectors use this index, so it has nothing to search by words with
+        $ranking = $this->vectors->isSearchEngine() ? $this->ranking->engine() : '';
         $meta = [
             'cfg' => $this->textConfig((string)$language),
             'locale' => $this->locale($index),
             'classes' => [],
             'weights' => [],
             'facets' => $this->facetFields->list(),
-            // With another search engine only vectors use this index, so it has nothing to search by words with
             'search' => $this->vectors->isSearchEngine(),
-            'body' => $this->vectors->isSearchEngine() && $this->ranking->isAvailable(),
+            'ranking' => $ranking,
+            // pg_textsearch ranks one text of a document, ParadeDB the texts of its weight classes apart
+            'body' => $ranking === Ranking::TEXTSEARCH,
             'vector' => $this->vectors->needsVectors(),
         ];
         $this->db->run(
@@ -91,8 +94,9 @@ class Store
         $this->db->run(sprintf(
             'CREATE TABLE IF NOT EXISTS "%s" (id bigint PRIMARY KEY, terms text[] NOT NULL, strs jsonb NOT NULL,'
             . " fts tsvector NOT NULL, body text NOT NULL DEFAULT '',"
-            . ' vtext text, vhash uuid)',
-            $this->part($table, 'x')
+            . ' vtext text, vhash uuid%s)',
+            $this->part($table, 'x'),
+            $ranking === ParadeDb::NAME ? ', ' . implode(' text, ', array_keys(ParadeDb::COLUMNS)) . ' text' : ''
         ));
         $this->db->run(sprintf(
             'CREATE TABLE IF NOT EXISTS "%s" (id serial PRIMARY KEY, field text NOT NULL, value text NOT NULL,'
@@ -186,9 +190,10 @@ class Store
         if (!empty($row['meta']['vector'])) {
             $this->db->run(sprintf('CREATE INDEX IF NOT EXISTS "%s" ON "%s" (vhash)', $this->part($table, 'ih'), $text));
         }
-        if (!empty($row['meta']['body'])) {
+        $ranking = $row['meta']['ranking'] ?? (empty($row['meta']['body']) ? '' : Ranking::TEXTSEARCH);
+        if ($ranking !== '') {
             $name = $this->part($table, 'ib');
-            $this->ranking->createIndex($name, $text, (string)$row['meta']['cfg']);
+            $this->ranking->createIndex($name, $text, (string)$row['meta']['cfg'], $ranking);
             $this->db->run(
                 sprintf('UPDATE "%s" SET meta = meta || ?::jsonb WHERE name = ?', $this->registry()),
                 [json_encode(['bm25' => $name]), $newIndex]
@@ -420,6 +425,8 @@ class Store
         $rows = $searched ? $this->withSets($index['table'], $rows) : array_map(static fn ($row) => $row + ['fs' => 0], $rows);
         $json = json_encode($rows, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $config = $index['meta']['cfg'] ?? self::DEFAULT_CONFIG;
+        // ParadeDB ranks every weight class on its own, so their texts are kept apart
+        $ranked = ($index['meta']['ranking'] ?? '') === ParadeDb::NAME ? ParadeDb::COLUMNS : [];
         $vector = [];
         foreach (['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'D'] as $key => $class) {
             $vector[] = sprintf("setweight(to_tsvector('%s'::regconfig, coalesce(r->>'%s', '')), '%s')", $config, $key, $class);
@@ -429,18 +436,27 @@ class Store
                 'WITH docs AS MATERIALIZED (SELECT r FROM jsonb_array_elements(?::jsonb) AS r),'
                 . ' narrow AS (INSERT INTO "%1$s" SELECT p.* FROM docs, jsonb_populate_record(NULL::"%1$s", r) AS p'
                 . ' ON CONFLICT (id) DO UPDATE SET %2$s)'
-                . ' INSERT INTO "%3$s" (id, terms, strs, fts, body, vtext, vhash)'
-                . " SELECT (r->>'id')::bigint, ARRAY(SELECT jsonb_array_elements_text(r->'t')), r->'s', %4\$s, r->>'b2', NULLIF(r->>'vt', ''), md5(NULLIF(r->>'vt', ''))::uuid"
+                . ' INSERT INTO "%3$s" (id, terms, strs, fts, body, vtext, vhash%5$s)'
+                . " SELECT (r->>'id')::bigint, ARRAY(SELECT jsonb_array_elements_text(r->'t')), r->'s', %4\$s, r->>'b2', NULLIF(r->>'vt', ''), md5(NULLIF(r->>'vt', ''))::uuid%6\$s"
                 . ' FROM docs'
                 . ' ON CONFLICT (id) DO UPDATE SET terms = EXCLUDED.terms, strs = EXCLUDED.strs, fts = EXCLUDED.fts,'
-                . ' body = EXCLUDED.body, vtext = EXCLUDED.vtext, vhash = EXCLUDED.vhash',
+                . ' body = EXCLUDED.body, vtext = EXCLUDED.vtext, vhash = EXCLUDED.vhash%7$s',
                 $index['table'],
                 implode(', ', array_map(
                     static fn (string $column) => $column . ' = EXCLUDED.' . $column,
                     $this->columnNames($index['table'])
                 )),
                 $index['text'],
-                implode(' || ', $vector)
+                implode(' || ', $vector),
+                implode('', array_map(static fn (string $column) => ', ' . $column, array_keys($ranked))),
+                implode('', array_map(
+                    static fn (string $class) => sprintf(", NULLIF(r->>'%s', '')", strtolower($class)),
+                    $ranked
+                )),
+                implode('', array_map(
+                    static fn (string $column) => sprintf(', %1$s = EXCLUDED.%1$s', $column),
+                    array_keys($ranked)
+                ))
             ),
             [str_replace('\u0000', '', (string)$json)]
         );

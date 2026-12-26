@@ -11,6 +11,7 @@ The module has three parts, and each is switched on by itself:
 | Part | Setting | Needs the PostgreSQL search engine |
 |---|---|---|
 | Search in PostgreSQL | `catalog/search/engine` = `postgres` | |
+| [Ranking by ParadeDB](#paradedb-better-ranking-and-typos): the article number, the name and the other texts ranked apart, typos forgiven | `postgres_ranking`, `postgres_typos` | Found by itself in a search database of its own |
 | [Search by meaning](#search-by-meaning-vectors-off-by-default) | `vector_enabled` | Yes |
 | [Vectors of products](#vectors-for-other-modules-recommendations-a-chat-rag) for other modules, and [generated related, up-sell and cross-sell products](#related-up-sell-and-cross-sell-products-off-by-default) | `vector_products`, `links_enabled` | No, search can stay in OpenSearch |
 
@@ -85,8 +86,9 @@ A new shop needs no search server at all: create the extensions in its empty dat
 with `--search-engine=postgres` and no other search options. `Installer/` adds this name to the list of engines in PostGento; plain
 Magento and Mage-OS refuse it, so there install with OpenSearch and switch the engine afterwards.
 
-Reindex again if an extension is added later: the module looks for `pg_textsearch` when it builds an index.
-`bin/magento config:set catalog/search/postgres_ranking builtin` keeps the built-in ranking even with the extension.
+Reindex again if an extension is added later: the module looks for extensions only when it builds an index, never
+during a search. `bin/magento config:set catalog/search/postgres_ranking builtin` keeps the built-in ranking even with
+an extension; the [other values](#paradedb-better-ranking-and-typos) are `auto`, `textsearch` and `paradedb`.
 
 ## Switching off and removing
 
@@ -260,6 +262,8 @@ Search needs no setting to run in the shop's database. To take its load off that
 | `search` | The search tables, their indexing and all searches |
 | `search_read`, `search_read_2`, ... | Searches only; these are replicas of `search` |
 
+The search database can be [ParadeDB](#paradedb-better-ranking-and-typos), which ranks better and forgives typos.
+
 - Create an empty database, and in it the `pg_textsearch` extension if BM25 is wanted, on the `search` server and
   preload the extension on every replica. Then clean the configuration cache and run
   `bin/magento indexer:reindex catalogsearch_fulltext`. The module creates its tables itself.
@@ -270,6 +274,90 @@ Search needs no setting to run in the shop's database. To take its load off that
 - Attribute settings are read from the shop's database, once in a reindex. Products are loaded from it too: the search
   returns only ids and counts.
 - After the switch the old `pgsearch_*` tables in the shop's database are not used and can be dropped.
+
+## ParadeDB: better ranking and typos
+
+[ParadeDB](https://www.paradedb.com/) is PostgreSQL with the `pg_search` extension. When search has a database of its
+own and that database is ParadeDB, the module finds it by itself and ranks with it:
+
+| The search database has | Ranking | Typos |
+|---|---|---|
+| ParadeDB (`pg_search` 0.25.0 or later), and no `search_read` replicas | BM25 of the fields of each Search Weight on their own (in a new shop: the article number, the name, all the other texts): a word in the name is worth more than many in the description | "swetter" finds sweaters |
+| `pg_textsearch` | BM25 over one text of a product | Not forgiven |
+| Neither | The full-text search built into Postgres | Not forgiven |
+
+The search engine of the shop stays "PostgreSQL", and everything else is the same code: the tables, the filters, the
+layered navigation, the vectors and the best sellers.
+
+**It works only in a search database of its own.** The database of the shop stays plain PostgreSQL: there ParadeDB is
+never used, even when somebody has installed the extension.
+
+**It costs nothing during a search.** The module asks the database what is installed only when it creates an index,
+which is at installation and at a full reindex, and keeps the answer with the index. A search reads it from there with
+the rest of the index's description, as it did before.
+
+1. Start ParadeDB. Its image has the extension ready in the database it creates:
+
+       docker run -d --name search -p 127.0.0.1:5433:5432 -v search:/var/lib/postgresql \
+         -e POSTGRES_USER=magento -e POSTGRES_PASSWORD=secret -e POSTGRES_DB=search paradedb/paradedb:latest-pg18
+
+   In a ParadeDB that is installed another way: `CREATE EXTENSION pg_search;` in the search database.
+2. Add the connection `search` to `db/connection` in `app/etc/env.php`, with the same keys as `default`:
+
+       'search' => [
+           'host' => '127.0.0.1:5433',
+           'dbname' => 'search',
+           'username' => 'magento',
+           'password' => 'secret',
+           'model' => 'mysql4',
+           'engine' => 'postgresql',
+           'active' => '1',
+       ],
+
+3. Build the index:
+
+       bin/magento indexer:reindex catalogsearch_fulltext
+
+The choice can be made by hand in **Stores → Configuration → Catalog → Catalog Search → Ranking of Search Results**,
+or with `bin/magento config:set catalog/search/postgres_ranking <value>`, and takes effect at the next reindex:
+
+| Value | Ranking |
+|---|---|
+| `auto`, the default | The best that the search database has, in the order of the table above |
+| `paradedb` | ParadeDB, also with `search_read` replicas. The reindex says what is missing when the connection `search` is not there, or the extension is not there or is older than 0.25.0 |
+| `textsearch` | `pg_textsearch`, with an error when it is not installed |
+| `builtin` | The search built into Postgres, whatever is installed |
+
+An index keeps the ranking it was built with until it is rebuilt, so changing the setting or installing an extension
+does nothing to a working shop before the reindex.
+
+Typos:
+
+- They are forgiven only when the search by words finds nothing, so a search that finds products is never widened.
+- Only a word that, as it is typed, is in no product may have a typo. A word that the catalog knows is taken as it
+  is: when "shirt" finds nothing because a filter leaves the shirts out, skirts are not shown instead.
+- A search for all the words stays one: with `minimum_should_match` of 100%, every word has to be in the product,
+  as it is typed or, for a word that no product has, with a typo. "blue jaket" finds blue jackets; "blue jacket"
+  in a shop with blue rackets and red jackets finds nothing.
+- A word of 4 to 8 letters may have one wrong, missing or extra letter, a longer word two. Shorter words, words with a
+  digit (article numbers) and the empty words of the language ("with", "from") are taken as they are typed.
+- The 100 best products are shown, and the filters, counts and pages work on them as on any search.
+- `bin/magento config:set catalog/search/postgres_typos 0` switches them off; the setting is "Forgive Typos" in the admin
+  panel.
+
+What to know before using it:
+
+- **Licence.** ParadeDB Community is under AGPL-3.0. This module has none of its code and only sends it SQL, but who
+  changes ParadeDB, or gives copies of it to others, has to follow that licence. Its Enterprise edition is commercial.
+- **Replicas.** By its documentation, ParadeDB Community does not copy its index to physical replicas, so with
+  `search_read` connections the automatic choice leaves ParadeDB alone. ParadeDB Enterprise replicates the index:
+  there set `postgres_ranking` to `paradedb`. We have not tried either.
+- **Managed databases.** `pg_search` needs a server of your own or ParadeDB's cloud; we did not find it among the
+  extensions of Amazon RDS.
+- Tested with `pg_search` 0.25.3, 0.26.0 and 0.28.4 on PostgreSQL 18; the tests on GitHub run with 0.28.4. Versions before 0.25.0 have no index of the type that
+  the module creates, and the automatic choice passes them by. `pg_textsearch` is not needed in that database.
+- The stemming and the empty words follow the language of the store view for the languages that ParadeDB knows; for the
+  others, words are compared as they are written.
 
 ## Speed next to OpenSearch
 
@@ -318,6 +406,9 @@ Integration tests need an empty Postgres database with both extensions, and no O
 |---|---|
 | `InstallTest` | Magento installs and works with this engine alone |
 | `SearchEngineTest` | Requests as Magento sends them to OpenSearch: words, filters, order, pages, counts, a reindex during a search |
+| `ParadeDbTest` | All of `SearchEngineTest` in a search database with ParadeDB, which the module finds by itself, then the ranking by fields, the typos (with filters, prices, pages, sorting, best sellers and search by meaning), other languages, replicas, the change from one ranking to another, and that a search does not ask what is installed. It needs a ParadeDB database: `PGSEARCH_PARADEDB_HOST=127.0.0.1:5433`, and `PGSEARCH_PARADEDB_NAME`, `_USER` and `_PASSWORD` when they are not `search`, `magento` and `magento`. Without it the test is skipped |
+| `ParadeDbCatalogTest` | The same database through Magento itself: its indexer fills the search database, the search page finds products and forgives a typo, with its filters and in a shop that searches for all the words, the category page is sorted and paged |
+| `RankingChoiceTest` | The ranking in a shop without a search database: what the automatic choice takes, what is refused, and that an index made by an earlier version goes on |
 | `BatchTest` | A reindex by batches gives the same as Magento's own plugins |
 | `CatalogTest` | Products, categories and layered navigation through Magento's own indexer and collections |
 | `BestSellersTest` | Sales in the relevance: on, off, which orders count, together with vectors |
@@ -331,8 +422,9 @@ answer formats.
 
 ## Limits
 
-- No synonyms, spelling suggestions or typo tolerance.
+- No synonyms or spelling suggestions. Typos are forgiven only with [ParadeDB](#paradedb-better-ranking-and-typos).
 - `minimum_should_match` other than 100% means "any word".
-- BM25 ranks a product as one text, in which important fields are repeated. OpenSearch ranks each field apart, so the order
-  of products with close scores can differ.
+- With `pg_textsearch`, BM25 ranks a product as one text, in which important fields are repeated. OpenSearch ranks each
+  field apart, so the order of products with close scores can differ. ParadeDB ranks apart the fields of different
+  Search Weights, and together those of the same weight.
 - BM25 ranks the best 1000 documents of a request; the others follow them.

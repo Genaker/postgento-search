@@ -73,6 +73,27 @@ class DbTest extends TestCase
         $this->db(['default' => $this->pdo('mysql')], false, $this->createStub(LoggerInterface::class))->pdo();
     }
 
+    #[DataProvider('searchDatabases')]
+    public function testItKnowsWhetherSearchHasADatabaseOfItsOwnAndReplicas(array $configured, bool $separate, bool $replicas): void
+    {
+        $db = $this->db(array_fill_keys($configured, null), false, $this->createStub(LoggerInterface::class));
+        self::assertSame($separate, $db->isSeparate());
+        self::assertSame($replicas, $db->hasReplicas());
+    }
+
+    public static function searchDatabases(): array
+    {
+        return [
+            'the database of the shop' => [['default', 'indexer'], false, false],
+            'a search database' => [['default', 'search'], true, false],
+            'a search database with a replica' => [['default', 'search', 'search_read'], true, true],
+            'several replicas' => [['default', 'search', 'search_read_1', 'search_read_2'], true, true],
+            // Without "search" they are not used, and ParadeDB is not either
+            'replicas without the search database' => [['default', 'search_read'], false, true],
+            'a name that only looks alike' => [['default', 'searching', 'research_read'], false, false],
+        ];
+    }
+
     public function testListIsOneParameter(): void
     {
         self::assertSame(

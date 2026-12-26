@@ -10,6 +10,18 @@
                     <comment>In search results sorted by Relevance, products with more orders in the last 90 days are placed higher among those that match the words about equally well. Other sort orders and category pages do not change. Sales are collected every hour by cron, so the first change shows within an hour.</comment>
                     <depends><field id="engine">postgres</field></depends>
                 </field>
+                <field id="postgres_ranking" translate="label comment" type="select" sortOrder="192" showInDefault="1">
+                    <label>Ranking of Search Results</label>
+                    <source_model>Genaker\PgSearch\Model\Index\RankingOptions</source_model>
+                    <comment>Automatic uses ParadeDB when search has a database of its own (the connection "search") with the pg_search extension 0.25.0 or later and no "search_read" replicas, otherwise pg_textsearch when it is installed, otherwise the search built into PostgreSQL. The database is asked only when the index is rebuilt, never during a search, so a change here takes effect after a reindex of Catalog Search.</comment>
+                    <depends><field id="engine">postgres</field></depends>
+                </field>
+                <field id="postgres_typos" translate="label comment" type="select" sortOrder="195" showInDefault="1">
+                    <label>Forgive Typos</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Works when results are ranked by ParadeDB. When a search by words finds nothing, products with words that differ by one letter are shown, or by two letters in words of nine letters and more. Article numbers are found only as they are typed.</comment>
+                    <depends><field id="engine">postgres</field></depends>
+                </field>
                 <field id="vector_enabled" translate="label comment" type="select" sortOrder="200" showInDefault="1">
                     <label>Search by Meaning (Vectors)</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>

@@ -5,6 +5,7 @@ namespace Genaker\PgSearch\Model\Query;
 
 use Magento\Framework\Exception\LocalizedException;
 use Genaker\PgSearch\Model\Db;
+use Genaker\PgSearch\Model\Index\ParadeDb;
 use Genaker\PgSearch\Model\Text\Token;
 use Genaker\PgSearch\Model\Text\Words;
 
@@ -33,7 +34,8 @@ class Compiler
     public function __construct(
         private readonly Db $db,
         private readonly Token $token,
-        private readonly Words $words
+        private readonly Words $words,
+        private readonly ParadeDb $paradeDb
     ) {
     }
 
@@ -56,8 +58,19 @@ class Compiler
         if ($this->ranked) {
             // Only the walk over the index is fast: scoring the found documents one by one takes 0.2 ms for each
             $this->scoreParams[':rank'] = implode(' ', array_keys($this->ranked));
-            $distance = sprintf("body <@> to_bm25query(:rank::text, '%s')", $this->meta['bm25']);
-            $rank = sprintf('SELECT id, %1$s AS distance FROM "%2$s" ORDER BY %1$s LIMIT %3$d', $distance, '%s', self::RANKED);
+            if (($this->meta['ranking'] ?? '') === ParadeDb::NAME) {
+                // A greater score is better there, and a smaller distance here
+                $rank = sprintf(
+                    'SELECT id, -%1$s AS distance FROM "%2$s" WHERE %3$s ORDER BY %1$s DESC LIMIT %4$d',
+                    $this->paradeDb->score(),
+                    '%s',
+                    $this->paradeDb->match(':rank', $this->meta['weights'] ?? []),
+                    self::RANKED
+                );
+            } else {
+                $distance = sprintf("body <@> to_bm25query(:rank::text, '%s')", $this->meta['bm25']);
+                $rank = sprintf('SELECT id, %1$s AS distance FROM "%2$s" ORDER BY %1$s LIMIT %3$d', $distance, '%s', self::RANKED);
+            }
             array_unshift($this->scores, 'COALESCE(-b.distance, 0)');
         }
         return [
@@ -70,22 +83,44 @@ class Compiler
     }
 
     /**
-     * What the customer typed, when the request is a search by any word
+     * What the customer typed, when the request is a search by words
      */
     public function searchText(array $clauses): string
+    {
+        return (string)($this->searchClause($clauses)['query'] ?? '');
+    }
+
+    /**
+     * Whether the search by words asks for all the words, and not for any of them
+     */
+    public function searchesAllWords(array $clauses): bool
+    {
+        return self::isAllWords($this->searchClause($clauses));
+    }
+
+    /**
+     * @return array The clause of the search by words: query, operator, minimum_should_match. Empty when there is none
+     */
+    private function searchClause(array $clauses): array
     {
         foreach ($clauses as $key => $clause) {
             if (!is_array($clause)) {
                 continue;
             }
             $found = $key === 'match' && isset($clause[self::SEARCH_ALL])
-                ? (string)($clause[self::SEARCH_ALL]['query'] ?? '')
-                : $this->searchText($clause);
-            if ($found !== '') {
+                ? (array)$clause[self::SEARCH_ALL]
+                : $this->searchClause($clause);
+            if ((string)($found['query'] ?? '') !== '') {
                 return $found;
             }
         }
-        return '';
+        return [];
+    }
+
+    private static function isAllWords(array $spec): bool
+    {
+        return strtolower((string)($spec['operator'] ?? '')) === 'and'
+            || (string)($spec['minimum_should_match'] ?? '') === '100%';
     }
 
     /**
@@ -300,9 +335,7 @@ class Compiler
     private function tsquery(string $type, array $words, string $class, array $spec): string
     {
         if ($type === 'match') {
-            $all = strtolower((string)($spec['operator'] ?? '')) === 'and'
-                || (string)($spec['minimum_should_match'] ?? '') === '100%';
-            return implode($all ? ' & ' : ' | ', array_map(static fn (string $word) => $word . ($class ? ':' . $class : ''), $words));
+            return implode(self::isAllWords($spec) ? ' & ' : ' | ', array_map(static fn (string $word) => $word . ($class ? ':' . $class : ''), $words));
         }
         $last = count($words) - 1;
         foreach ($words as $position => $word) {
