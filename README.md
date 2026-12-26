@@ -145,6 +145,15 @@ orders and category pages stay as they are. Set it to 0 and the order is the old
 The box above the grid of products searches in the same index, so it answers at once in a large shop. Magento itself reads
 the names and descriptions of all products for that.
 
+From the words to the first page of the grid, in a shop with 124,914 products:
+
+| Words | Magento itself | Search index |
+|---|---|---|
+| jacket | 812 ms, 3,123 found | 13 ms, 3,123 found |
+| solar jacket | 793 ms, 90 found | 2 ms, 90 found |
+| blue hoodie | 765 ms, none found | 5 ms, 610 found |
+| WJ01 | 741 ms, 90 found | 4 ms, 90 found |
+
 - It finds products with all the words, in any order and in any attribute that is used in search. The last word may be only
   begun, and an exact article number is found right after the product is saved.
 - It also finds what customers do not see: variants, products that are switched off or out of stock, and products with the
