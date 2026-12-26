@@ -91,9 +91,10 @@ class Typos
         }
         $rows = $this->db->rows(
             sprintf(
-                'SELECT id FROM "%s" WHERE %s ORDER BY %s DESC LIMIT %d',
+                'SELECT id FROM "%s" WHERE (%s)%s ORDER BY %s DESC LIMIT %d',
                 $index['text'],
                 implode($all ? ' AND ' : ' OR ', $conditions),
+                $this->visible($index),
                 $this->paradeDb->score(),
                 self::LIMIT
             ),
@@ -118,9 +119,10 @@ class Typos
         $config = (string)($index['meta']['cfg'] ?? 'simple');
         $rows = $this->db->rows(
             sprintf(
-                'SELECT word, (EXISTS (SELECT 1 FROM "%s" WHERE fts @@ to_tsquery(?::regconfig, word)))::int AS known'
+                'SELECT word, (EXISTS (SELECT 1 FROM "%s" WHERE fts @@ to_tsquery(?::regconfig, word)%s))::int AS known'
                 . ' FROM unnest(?::text[]) AS word WHERE length(to_tsvector(?::regconfig, word)) > 0',
-                $index['text']
+                $index['text'],
+                $this->visible($index)
             ),
             [$config, $this->db->arrayLiteral(array_keys($distances)), $config]
         );
@@ -129,5 +131,13 @@ class Typos
             $checked[(string)$word] = $known ? 0 : $distances[$word];
         }
         return $checked;
+    }
+
+    /**
+     * Words of products that customers do not see are not known to the shop
+     */
+    private function visible(array $index): string
+    {
+        return empty($index['meta']['hidden']) ? '' : ' AND NOT hidden';
     }
 }

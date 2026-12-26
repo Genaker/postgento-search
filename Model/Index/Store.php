@@ -77,6 +77,8 @@ class Store
             // pg_textsearch ranks one text of a document, ParadeDB the texts of its weight classes apart
             'body' => $ranking === Ranking::TEXTSEARCH,
             'vector' => $this->vectors->needsVectors(),
+            // Indexes that were made before hidden products were added do not have the column
+            'hidden' => $this->vectors->isSearchEngine(),
         ];
         $this->db->run(
             sprintf('INSERT INTO "%s" (name, meta) VALUES (?, ?::jsonb) ON CONFLICT (name) DO NOTHING', $this->registry()),
@@ -94,7 +96,7 @@ class Store
         $this->db->run(sprintf(
             'CREATE TABLE IF NOT EXISTS "%s" (id bigint PRIMARY KEY, terms text[] NOT NULL, strs jsonb NOT NULL,'
             . " fts tsvector NOT NULL, body text NOT NULL DEFAULT '',"
-            . ' vtext text, vhash uuid%s)',
+            . ' vtext text, vhash uuid, hidden boolean NOT NULL DEFAULT false%s)',
             $this->part($table, 'x'),
             $ranking === ParadeDb::NAME ? ', ' . implode(' text, ', array_keys(ParadeDb::COLUMNS)) . ' text' : ''
         ));
@@ -193,7 +195,7 @@ class Store
         $ranking = $row['meta']['ranking'] ?? (empty($row['meta']['body']) ? '' : Ranking::TEXTSEARCH);
         if ($ranking !== '') {
             $name = $this->part($table, 'ib');
-            $this->ranking->createIndex($name, $text, (string)$row['meta']['cfg'], $ranking);
+            $this->ranking->createIndex($name, $text, (string)$row['meta']['cfg'], $ranking, !empty($row['meta']['hidden']));
             $this->db->run(
                 sprintf('UPDATE "%s" SET meta = meta || ?::jsonb WHERE name = ?', $this->registry()),
                 [json_encode(['bm25' => $name]), $newIndex]
@@ -368,10 +370,11 @@ class Store
         foreach ($deletes as $index => $ids) {
             $found = $this->resolve((string)$index);
             if ($found !== null) {
+                // The words for the admin are under the negative id of the product
                 foreach ([$found['table'], $found['text']] as $table) {
                     $this->db->run(
                         sprintf('DELETE FROM "%s" WHERE id = ANY(?::bigint[])', $table),
-                        [$this->db->arrayLiteral($ids)]
+                        [$this->db->arrayLiteral([...$ids, ...array_map(static fn (int $id) => -$id, $ids)])]
                     );
                 }
             }
@@ -459,6 +462,44 @@ class Store
                 ))
             ),
             [str_replace('\u0000', '', (string)$json)]
+        );
+    }
+
+    /**
+     * Magento also indexes products that are out of stock, but only with their SKU when the shop does not show them
+     *
+     * @param int[] $ids
+     * @return int[] Those of the products that customers can find by their words
+     */
+    public function present(array $index, array $ids): array
+    {
+        return array_map('intval', array_column($this->db->rows(
+            sprintf('SELECT id FROM "%s" WHERE id = ANY(?::bigint[]) AND jsonb_exists(strs, \'name\')', $index['text']),
+            [$this->db->arrayLiteral($ids)]
+        ), 0));
+    }
+
+    /**
+     * Saves the words of products that only an admin can find. They are apart from what customers search in, under the
+     * negative id of the product
+     *
+     * @param array<int, string> $texts Product id => words
+     */
+    public function saveHidden(array $index, array $texts): void
+    {
+        $this->db->run(
+            sprintf(
+                'INSERT INTO "%s" (id, terms, strs, fts, hidden)'
+                . " SELECT -id, '{}', '{}', to_tsvector(?::regconfig, words), true"
+                . ' FROM unnest(?::bigint[], ?::text[]) AS new(id, words)'
+                . ' ON CONFLICT (id) DO UPDATE SET fts = EXCLUDED.fts',
+                $index['text']
+            ),
+            [
+                $index['meta']['cfg'] ?? self::DEFAULT_CONFIG,
+                $this->db->arrayLiteral(array_keys($texts)),
+                $this->db->arrayLiteral(array_values($texts)),
+            ]
         );
     }
 

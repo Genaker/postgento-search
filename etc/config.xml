@@ -11,6 +11,7 @@
                 <postgres_ranking>auto</postgres_ranking>
                 <postgres_typos>1</postgres_typos>
                 <postgres_best_sellers>0</postgres_best_sellers>
+                <postgres_admin_search>1</postgres_admin_search>
                 <vector_products>0</vector_products>
                 <vector_enabled>0</vector_enabled>
                 <vector_provider>gemini</vector_provider>

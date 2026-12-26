@@ -140,6 +140,24 @@ orders and category pages stay as they are. Set it to 0 and the order is the old
 - Orders of all store views are counted together.
 - A search for an article number (one word with a digit) does not look at sales.
 
+## The search box of the admin panel
+
+The box above the grid of products searches in the same index, so it answers at once in a large shop. Magento itself reads
+the names and descriptions of all products for that.
+
+- It finds products with all the words, in any order and in any attribute that is used in search. The last word may be only
+  begun, and an exact article number is found right after the product is saved.
+- It also finds what customers do not see: variants, products that are switched off or out of stock, and products with the
+  visibility "Not Visible Individually" or "Catalog". The index keeps their words marked as hidden, so the shop never shows
+  or counts them.
+- When the index has nothing for the words, Magento searches itself as before. That finds a part from the middle of a word,
+  and takes as long as before.
+- It starts to work after the first full reindex of Catalog Search:
+  `bin/magento indexer:reindex catalogsearch_fulltext`. Until then Magento searches itself.
+
+To switch it off: Stores > Configuration > Catalog > Catalog > Catalog Search > **Use the Search Index in the Admin**, or
+`bin/magento config:set catalog/search/postgres_admin_search 0`.
+
 ## Search by meaning (vectors), off by default
 
 A search for "something to keep me warm outside" can find a fleece jacket that has none of these words. Results of the
@@ -411,6 +429,7 @@ Integration tests need an empty Postgres database with both extensions, and no O
 | `RankingChoiceTest` | The ranking in a shop without a search database: what the automatic choice takes, what is refused, and that an index made by an earlier version goes on |
 | `BatchTest` | A reindex by batches gives the same as Magento's own plugins |
 | `CatalogTest` | Products, categories and layered navigation through Magento's own indexer and collections |
+| `HiddenProductsTest` | The search box of the admin panel finds products that customers do not see, and pages, prices and counts of the shop do not have them |
 | `BestSellersTest` | Sales in the relevance: on, off, which orders count, together with vectors |
 | `VectorSearchTest` | Search by meaning: what is sent and what is not, both kinds of index, limits, a service that is down |
 | `VectorCopyTest` | Vectors, links and the interface for other modules while OpenSearch does the searching |

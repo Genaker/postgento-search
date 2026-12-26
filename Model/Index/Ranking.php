@@ -120,19 +120,21 @@ class Ranking
 
     /**
      * @param string $engine What engine() returned when the index was created
+     * @param bool $hasHidden Whether the table has products that customers must not find
      */
-    public function createIndex(string $name, string $table, string $config, string $engine = self::TEXTSEARCH): void
+    public function createIndex(string $name, string $table, string $config, string $engine = self::TEXTSEARCH, bool $hasHidden = false): void
     {
         if ($engine === ParadeDb::NAME) {
             $version = (string)$this->db->value('SELECT extversion FROM pg_extension WHERE extname = ?', [ParadeDb::EXTENSION]);
-            $this->db->run($this->paradeDb->indexSql($name, $table, $config, $version));
+            $this->db->run($this->paradeDb->indexSql($name, $table, $config, $version) . ($hasHidden ? ' WHERE NOT hidden' : ''));
             return;
         }
         $this->db->run(sprintf(
-            'CREATE INDEX IF NOT EXISTS "%s" ON "%s" USING bm25 (body) WITH (text_config = \'%s\')',
+            'CREATE INDEX IF NOT EXISTS "%s" ON "%s" USING bm25 (body) WITH (text_config = \'%s\')%s',
             $name,
             $table,
-            $config
+            $config,
+            $hasHidden ? ' WHERE NOT hidden' : ''
         ));
     }
 

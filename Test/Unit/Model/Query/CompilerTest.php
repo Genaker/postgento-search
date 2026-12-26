@@ -127,6 +127,15 @@ class CompilerTest extends TestCase
         self::assertStringNotContainsString('to_bm25query', $sql['rank']);
     }
 
+    public function testRankingLeavesOutProductsThatCustomersDoNotSee(): void
+    {
+        $query = ['match' => ['_search' => ['query' => 'yoga', 'boost' => 2]]];
+        $sql = $this->compile($query, ['bm25' => 'idx', 'hidden' => true]);
+        self::assertStringContainsString('FROM "%s" WHERE NOT hidden ORDER BY', $sql['rank']);
+        $sql = $this->compile($query, ['bm25' => 'idx', 'hidden' => true, 'ranking' => 'paradedb']);
+        self::assertStringContainsString(') AND NOT hidden ORDER BY', $sql['rank']);
+    }
+
     public function testProductsWithACloseMeaningAreFoundToo(): void
     {
         $compiler = new Compiler($this->db(), new Token(), new Words(), new ParadeDb());

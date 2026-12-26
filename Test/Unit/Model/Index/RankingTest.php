@@ -146,6 +146,10 @@ class RankingTest extends TestCase
         self::assertSame('CREATE INDEX IF NOT EXISTS "i" ON "t" USING bm25 (body) WITH (text_config = \'english\')', $asked[0]);
         self::assertStringStartsWith('CREATE INDEX IF NOT EXISTS "i" ON "t" USING paradedb (id, (ta::pdb.simple(', $asked[1]);
         self::assertStringEndsWith(" WITH (key_field = 'id')", $asked[1], 'the statement follows the installed version');
+        $ranking->createIndex('i', 't', 'english', hasHidden: true);
+        $ranking->createIndex('i', 't', 'english', ParadeDb::NAME, true);
+        self::assertStringEndsWith(" WITH (text_config = 'english') WHERE NOT hidden", $asked[2]);
+        self::assertStringEndsWith(" WITH (key_field = 'id') WHERE NOT hidden", $asked[3]);
     }
 
     public function testIndexOfANewerParadeDbDoesNotNameItsKey(): void

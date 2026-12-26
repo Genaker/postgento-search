@@ -22,6 +22,12 @@
                     <comment>Works when results are ranked by ParadeDB. When a search by words finds nothing, products with words that differ by one letter are shown, or by two letters in words of nine letters and more. Article numbers are found only as they are typed.</comment>
                     <depends><field id="engine">postgres</field></depends>
                 </field>
+                <field id="postgres_admin_search" translate="label comment" type="select" sortOrder="197" showInDefault="1">
+                    <label>Use the Search Index in the Admin</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>The search box above the grid of products finds products with all the words in any order, also variants and products that are switched off. When the index has none, Magento searches itself, and that takes longer. Works after the first full reindex of the Catalog Search index.</comment>
+                    <depends><field id="engine">postgres</field></depends>
+                </field>
                 <field id="vector_enabled" translate="label comment" type="select" sortOrder="200" showInDefault="1">
                     <label>Search by Meaning (Vectors)</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>

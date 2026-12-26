@@ -5,6 +5,7 @@ namespace Genaker\PgSearch\Model;
 
 use Magento\AdvancedSearch\Model\Client\ClientInterface;
 use Magento\Elasticsearch\Model\Adapter\FieldsMappingPreprocessorInterface;
+use Genaker\PgSearch\Model\Index\HiddenProducts;
 use Genaker\PgSearch\Model\Index\Store;
 use Genaker\PgSearch\Model\Query\Executor;
 use OpenSearch\Common\Exceptions\Missing404Exception;
@@ -24,6 +25,7 @@ class Client implements ClientInterface
     public function __construct(
         private readonly Store $store,
         private readonly Executor $executor,
+        private readonly HiddenProducts $hidden,
         array $options = [],
         private readonly array $fieldsMappingPreprocessors = []
     ) {
@@ -75,6 +77,7 @@ class Client implements ClientInterface
 
     public function updateAlias(string $alias, string $newIndex, string $oldIndex = ''): void
     {
+        $this->hidden->fill($alias, $newIndex);
         $this->store->moveAlias($alias, $newIndex, $oldIndex);
         $this->executor->forget();
     }

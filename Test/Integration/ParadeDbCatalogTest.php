@@ -3,9 +3,12 @@ declare(strict_types=1);
 
 namespace Genaker\PgSearch\Test\Integration;
 
+use Genaker\PgSearch\Model\Admin\ProductSearch;
 use Genaker\PgSearch\Model\Client;
+use Genaker\PgSearch\Model\Index\HiddenProducts;
 use Genaker\PgSearch\Model\Index\ParadeDb;
 use Genaker\PgSearch\Model\Query\Executor;
+use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product\Visibility;
 use Magento\Catalog\Test\Fixture\Category as CategoryFixture;
 use Magento\Catalog\Test\Fixture\Product as ProductFixture;
@@ -15,6 +18,7 @@ use Magento\Framework\App\Config\MutableScopeConfigInterface;
 use Magento\Framework\Indexer\IndexerRegistry;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Store\Model\ScopeInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use Magento\TestFramework\Catalog\Model\Layer\QuickSearchByQuery;
 use Magento\TestFramework\Fixture\DataFixture;
 use Magento\TestFramework\Fixture\DataFixtureStorage;
@@ -201,5 +205,21 @@ class ParadeDbCatalogTest extends TestCase
         self::assertSame($this->ids('jacket'), $this->find('quokka jacket'));
         self::assertSame($this->ids('jacket'), $this->find('quoka jaket'));
         self::assertSame([], $this->find('quoka cap'), 'no product has both words');
+    }
+
+    public function testAdminFindsProductsThatParadeDbKeepsFromCustomers(): void
+    {
+        $products = $this->objects->get(ProductRepositoryInterface::class);
+        $hidden = $products->get('PDB-03', true, 0, true);
+        $hidden->setVisibility(Visibility::VISIBILITY_NOT_VISIBLE)->setName('Quokka cap');
+        $products->save($hidden);
+
+        // The indexer of Magento keeps the plugin that it began with, and so the database of an earlier test
+        $this->objects->create(HiddenProducts::class)->update((int)$this->objects->get(StoreManagerInterface::class)->getStore()->getId(), $this->ids('cap'));
+
+        self::assertSame($this->ids('jacket', 'bag'), $this->find('quokka'));
+        self::assertSame($this->ids('jacket', 'bag'), $this->find('quoka'));
+        $found = $this->objects->create(ProductSearch::class)->find('quokka cap');
+        self::assertSame($this->ids('cap'), $found);
     }
 }

@@ -58,18 +58,27 @@ class Compiler
         if ($this->ranked) {
             // Only the walk over the index is fast: scoring the found documents one by one takes 0.2 ms for each
             $this->scoreParams[':rank'] = implode(' ', array_keys($this->ranked));
+            // The index has only the products that customers see, and Postgres takes it only for a query that says so
+            $visible = empty($this->meta['hidden']) ? '' : 'NOT hidden';
             if (($this->meta['ranking'] ?? '') === ParadeDb::NAME) {
                 // A greater score is better there, and a smaller distance here
                 $rank = sprintf(
-                    'SELECT id, -%1$s AS distance FROM "%2$s" WHERE %3$s ORDER BY %1$s DESC LIMIT %4$d',
+                    'SELECT id, -%1$s AS distance FROM "%2$s" WHERE %3$s%5$s ORDER BY %1$s DESC LIMIT %4$d',
                     $this->paradeDb->score(),
                     '%s',
                     $this->paradeDb->match(':rank', $this->meta['weights'] ?? []),
-                    self::RANKED
+                    self::RANKED,
+                    $visible === '' ? '' : ' AND ' . $visible
                 );
             } else {
                 $distance = sprintf("body <@> to_bm25query(:rank::text, '%s')", $this->meta['bm25']);
-                $rank = sprintf('SELECT id, %1$s AS distance FROM "%2$s" ORDER BY %1$s LIMIT %3$d', $distance, '%s', self::RANKED);
+                $rank = sprintf(
+                    'SELECT id, %1$s AS distance FROM "%2$s"%4$s ORDER BY %1$s LIMIT %3$d',
+                    $distance,
+                    '%s',
+                    self::RANKED,
+                    $visible === '' ? '' : ' WHERE ' . $visible
+                );
             }
             array_unshift($this->scores, 'COALESCE(-b.distance, 0)');
         }

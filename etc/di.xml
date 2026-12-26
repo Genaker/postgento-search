@@ -17,6 +17,7 @@
     </virtualType>
     <type name="Genaker\PgSearch\Model\Client">
         <arguments>
+            <argument name="hidden" xsi:type="object">Genaker\PgSearch\Model\Index\HiddenProducts\Proxy</argument>
             <argument name="fieldsMappingPreprocessors" xsi:type="array">
                 <item name="copy_searchable_fields_to_search_field" xsi:type="object">Magento\Elasticsearch\Model\Adapter\FieldMapper\CopySearchableFieldsToSearchField</item>
                 <item name="add_default_search_field" xsi:type="object">Magento\Elasticsearch\Model\Adapter\FieldMapper\AddDefaultSearchField</item>
@@ -264,6 +265,20 @@
             <argument name="db" xsi:type="object">Genaker\PgSearch\Model\ReadDb</argument>
             <argument name="store" xsi:type="object">Genaker\PgSearch\Model\Index\ReadStore</argument>
         </arguments>
+    </type>
+    <!-- Products that customers do not see: they are in the index for the admin -->
+    <type name="Magento\CatalogSearch\Model\Indexer\Fulltext">
+        <plugin name="genaker_search_hidden" type="Genaker\PgSearch\Plugin\IndexHiddenProducts"/>
+    </type>
+    <!-- The search box above the grid of products in the admin -->
+    <type name="Genaker\PgSearch\Model\Admin\ProductSearch">
+        <arguments>
+            <argument name="db" xsi:type="object">Genaker\PgSearch\Model\ReadDb</argument>
+            <argument name="store" xsi:type="object">Genaker\PgSearch\Model\Index\ReadStore</argument>
+        </arguments>
+    </type>
+    <type name="Magento\CatalogSearch\Ui\DataProvider\Product\AddFulltextFilterToCollection">
+        <plugin name="genaker_search_admin" type="Genaker\PgSearch\Plugin\AdminSearch"/>
     </type>
     <!--
         Magento asks for the stock status and the visibility of every product with statements of their own. These two take

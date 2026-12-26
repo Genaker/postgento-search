@@ -57,9 +57,18 @@ class TyposTest extends TestCase
         );
         [$sql, $params] = $this->asked[1];
         self::assertSame([':t0' => 'red', ':t1' => 'swetter'], $params);
-        self::assertStringStartsWith('SELECT id FROM "t_x" WHERE (ta ||| :t0::text::pdb.boost(', $sql);
+        self::assertStringStartsWith('SELECT id FROM "t_x" WHERE ((ta ||| :t0::text::pdb.boost(', $sql);
         self::assertStringContainsString(') OR (ta ||| :t1::text::pdb.fuzzy(1)::pdb.boost(', $sql);
-        self::assertStringEndsWith(') ORDER BY pdb.score(id) DESC LIMIT 100', $sql);
+        self::assertStringEndsWith(')) ORDER BY pdb.score(id) DESC LIMIT 100', $sql);
+    }
+
+    public function testProductsThatCustomersDoNotSeeAreLeftOut(): void
+    {
+        $index = self::INDEX;
+        $index['meta']['hidden'] = true;
+        $this->typos()->find($index, 'Red swetter');
+        self::assertStringContainsString('to_tsquery(?::regconfig, word) AND NOT hidden)', $this->asked[0][0]);
+        self::assertStringContainsString(')) AND NOT hidden ORDER BY', $this->asked[1][0]);
     }
 
     public function testSearchForAllTheWordsStaysOne(): void
